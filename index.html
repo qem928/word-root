@@ -327,6 +327,7 @@ main{max-width:1240px;margin:0 auto;padding:32px 24px 80px;position:relative;z-i
 .rank-summary .pill{background:var(--card);border-radius:var(--radius);padding:16px 24px;box-shadow:var(--shadow);text-align:center;min-width:120px}
 .rank-summary .pill .n{font-size:26px;font-weight:bold}
 .rank-summary .pill .l{font-size:13px;color:var(--text-soft);margin-top:2px}
+.highlight{animation:highlightPulse .6s ease-in-out 2;box-shadow:0 0 0 4px var(--blue-deep)}@keyframes highlightPulse{50%{box-shadow:0 0 0 8px var(--blue-deep)}}
 </style>
 </head>
 <body>
@@ -8260,7 +8261,7 @@ function renderRoots(filter=''){
   const letters=[...new Set(Object.keys(ROOTS).map(k=>k[0].toUpperCase()))].sort();
   alphaBar.innerHTML='<span class="label">📍 跳转：</span>'+letters.map(l=>`<button class="has" onclick="renderRoots('${l.toLowerCase()}')">${l}</button>`).join('')+`<button onclick="renderRoots('')" style="margin-left:auto">全部</button>`;
   grid.innerHTML=entries.map(([k,v])=>`
-    <div class="card" onclick="toggleRootExpand(this,'${k}')">
+    <div class="card" data-root="${k.replace(/[^a-z]/gi,'')}" onclick="toggleRootExpand(this,'${k}')">
       <div class="head">
         <div class="name">${k}</div>
         <div class="badge">${v.words.length} 词</div>
@@ -8324,7 +8325,7 @@ function renderAffix(){
   const data=currentAffix==='prefix'?PREFIXES:SUFFIXES;
   const grid=document.getElementById('affixGrid');
   grid.innerHTML=Object.entries(data).map(([k,v])=>`
-    <div class="card" onclick="toggleAffixExpand(this,'${k}')">
+    <div class="card" data-affix="${k.replace(/[^a-z-]/gi,'')}" onclick="toggleAffixExpand(this,'${k}')">
       <div class="head">
         <div class="name">${k}</div>
         <div class="badge ${currentAffix==='prefix'?'y':'p'}">${v.words.length} 词</div>
@@ -8346,8 +8347,8 @@ function toggleAffixExpand(card,key){
 /* ========== 形近词页 ========== */
 function renderSimilar(){
   const list=document.getElementById('simList');
-  list.innerHTML=SIMILAR_GROUPS.map(g=>`
-    <div class="sim-group">
+  list.innerHTML=SIMILAR_GROUPS.map((g,i)=>`
+    <div class="sim-group" data-sim="${i}">
       <div class="gh"><div class="gi">👯</div><h3>${g.group}</h3></div>
       <div class="sim-words">${g.words.map(w=>{
         const html=w.diff==='(无)'?w.w:w.w.replace(w.diff,`<span class="diff">${w.diff}</span>`);
@@ -8365,8 +8366,8 @@ function renderSimilar(){
 /* ========== 近义词页 ========== */
 function renderSynonym(){
   const list=document.getElementById('synList');
-  list.innerHTML=SYNONYM_GROUPS.map(g=>`
-    <div class="sim-group">
+  list.innerHTML=SYNONYM_GROUPS.map((g,i)=>`
+    <div class="sim-group" data-syn="${i}">
       <div class="gh"><div class="gi" style="background:linear-gradient(135deg,#A8D8EA,#B5E6D0)">🔗</div><h3>${g.group}</h3></div>
       <div class="sim-words">${g.words.map(w=>`
         <div class="sim-word" onclick="openWord('${w.w}')">
@@ -8407,7 +8408,8 @@ function renderDetail(w){
   SIMILAR_GROUPS.forEach(g=>{if(g.words.some(x=>x.w===w)){simWords=g.words.filter(x=>x.w!==w).map(x=>x.w);if(!simInfo)simInfo=g}});
   // 找近义词
   let synWords=[];
-  SYNONYM_GROUPS.forEach(g=>{if(g.words.some(x=>x.w===w)){synWords=g.words.filter(x=>x.w!==w).map(x=>x.w)}});
+  let synInfo=null;
+  SYNONYM_GROUPS.forEach(g=>{if(g.words.some(x=>x.w===w)){synWords=g.words.filter(x=>x.w!==w).map(x=>x.w);if(!synInfo)synInfo=g}});
 
   if(!info){
     // 智能构造 split 和 mean
@@ -8445,21 +8447,21 @@ function renderDetail(w){
         <div class="split-parts">${splitHtml2}</div>
       </div>`:''}
       <div class="rel-grid">
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('root','${rootInfo?rootInfo.name:''}')">
           <div class="ri">🌳</div><div class="rl">同根词 (${sameRoot.length})</div>
-          <div class="rw">${sameRoot.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${sameRoot.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('affix','${affixInfo?affixInfo.name:''}','${affixInfo&&affixInfo.name.startsWith('-')?'suffix':'prefix'}')">
           <div class="ri">🧩</div><div class="rl">同缀词 (${sameAffix.length})</div>
-          <div class="rw">${sameAffix.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${sameAffix.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('similar','${simInfo?SIMILAR_GROUPS.indexOf(simInfo):''}')">
           <div class="ri">👯</div><div class="rl">形近词 (${simWords.length})</div>
-          <div class="rw">${simWords.map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${simWords.map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('synonym','${synInfo?SYNONYM_GROUPS.indexOf(synInfo):''}')">
           <div class="ri">🔗</div><div class="rl">近义词 (${synWords.length})</div>
-          <div class="rw">${synWords.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${synWords.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
       </div>
     </div>`;
@@ -8495,21 +8497,21 @@ function renderDetail(w){
         <div class="split-parts">${splitHtml}</div>
       </div>`:''}
       <div class="rel-grid">
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('root','${rootInfo?rootInfo.name:''}')">
           <div class="ri">🌳</div><div class="rl">同根词 (${sameRoot.length})</div>
-          <div class="rw">${sameRoot.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${sameRoot.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('affix','${affixInfo?affixInfo.name:''}','${affixInfo&&affixInfo.name.startsWith('-')?'suffix':'prefix'}')">
           <div class="ri">🧩</div><div class="rl">同缀词 (${sameAffix.length})</div>
-          <div class="rw">${sameAffix.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${sameAffix.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('similar','${simInfo?SIMILAR_GROUPS.indexOf(simInfo):''}')">
           <div class="ri">👯</div><div class="rl">形近词 (${simWords.length})</div>
-          <div class="rw">${simWords.map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${simWords.map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
-        <div class="rel-box" onclick="scrollRel(this)">
+        <div class="rel-box" onclick="jumpRel('synonym','${synInfo?SYNONYM_GROUPS.indexOf(synInfo):''}')">
           <div class="ri">🔗</div><div class="rl">近义词 (${synWords.length})</div>
-          <div class="rw">${synWords.slice(0,6).map(x=>`<span>${x}</span>`).join('')||'暂无'}</div>
+          <div class="rw">${synWords.slice(0,6).map(x=>`<span onclick="event.stopPropagation();openWord('${x}')">${x}</span>`).join('')||'暂无'}</div>
         </div>
       </div>
       ${info.ex?`
@@ -8522,10 +8524,49 @@ function renderDetail(w){
   `;
 }
 
-function scrollRel(el){
-  el.querySelector('.rw').querySelectorAll('span').forEach(s=>{
-    s.addEventListener('click',e=>{e.stopPropagation();openWord(s.textContent)});
-  });
+function jumpRel(type, key, subKey){
+  if(key===''&&key!==0) return;
+  if(type==='affix'){ currentAffix=subKey; }
+  goPage(type);
+  setTimeout(()=>{
+    let target=null;
+    if(type==='root'){
+      const attr=key.replace(/[^a-z]/gi,'');
+      target=document.querySelector('[data-root="'+attr+'"]');
+      if(target){
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        target.classList.add('highlight');
+        setTimeout(()=>target.classList.remove('highlight'),1200);
+        toggleRootExpand(target,key);
+      }
+    } else if(type==='affix'){
+      const attr=key.replace(/[^a-z-]/gi,'');
+      target=document.querySelector('[data-affix="'+attr+'"]');
+      if(target){
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        target.classList.add('highlight');
+        setTimeout(()=>target.classList.remove('highlight'),1200);
+        toggleAffixExpand(target,key);
+      }
+      // sync subtabs
+      const btns=document.querySelectorAll('#page-affix .subtabs button');
+      btns.forEach(b=>b.classList.toggle('active',subKey==='suffix'?b.textContent.includes('Suffix'):b.textContent.includes('Prefix')));
+    } else if(type==='similar'){
+      target=document.querySelector('[data-sim="'+key+'"]');
+      if(target){
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        target.classList.add('highlight');
+        setTimeout(()=>target.classList.remove('highlight'),1200);
+      }
+    } else if(type==='synonym'){
+      target=document.querySelector('[data-syn="'+key+'"]');
+      if(target){
+        target.scrollIntoView({behavior:'smooth',block:'center'});
+        target.classList.add('highlight');
+        setTimeout(()=>target.classList.remove('highlight'),1200);
+      }
+    }
+  },300);
 }
 
 /* ========== 收藏页 ========== */
