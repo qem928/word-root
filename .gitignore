@@ -1,0 +1,11 @@
+# 百词斩专有数据文件（不公开上传）
+*.db
+*.baicizhan
+
+# 开发/构建脚本与中间数据
+*.py
+words.json
+data_new.js
+
+# 工具目录
+.codebuddy/
